@@ -1,0 +1,17 @@
+{
+  "name": "io.github.codingriver.gpuskin",
+  "version": "0.1.0",
+  "displayName": "GPUSkin",
+  "description": "Bake skinned animation to a texture and play it on the GPU in URP.",
+  "unity": "2022.3",
+  "dependencies": {
+    "com.unity.render-pipelines.universal": "14.0.11"
+  },
+  "samples": [
+    {
+      "displayName": "Basic Playback",
+      "description": "A small animated mesh and playback setup.",
+      "path": "Samples~/BasicPlayback"
+    }
+  ]
+}

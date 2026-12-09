@@ -1,0 +1,10 @@
+{
+  "name": "CodingRiver.GpuSkin.Checks.Runtime",
+  "rootNamespace": "CodingRiver.GpuSkin.Tests",
+  "references": [
+    "CodingRiver.GpuSkin.Runtime"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ]
+}
