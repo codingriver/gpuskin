@@ -5,6 +5,12 @@ Unity 2022.3 和 URP 14 的骨骼动画纹理烘焙与播放包。包名 `io.git
 
 [操作手册](Documentation~/QuickStart.md) · [数据格式](Documentation~/BakeFormat.md)
 
+## Agent Skill
+
+可让 AI 直接阅读随包提供的 [gpuskin Skill](Skills~/gpuskin/SKILL.md)。若客户端支持注册 Skill 目录，将本包的 `Skills~/gpuskin/` 注册后即可按短名调用。例如：
+
+> 使用 `$gpuskin`，把角色 FBX 烘焙为 GPU 动画，在 URP 中播放并验证武器绑点。
+
 ### 使用相邻目录中的源码
 
 当 Unity 工程和 `gpuskin/` 位于同一父目录时，在工程的 `Packages/manifest.json` 的 `dependencies` 中添加以下条目。Unity 从该清单所在的 `Packages/` 目录解析相对路径。
