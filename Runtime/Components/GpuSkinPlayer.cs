@@ -15,6 +15,15 @@ namespace CodingRiver.GpuSkin
         public float lod1Distance = 25, lod2Distance = 60;
         public ShadowCastingMode shadows = ShadowCastingMode.On;
         public Transform lodReference;
+        public bool effectEnabled;
+        [Tooltip("Transparent GPUSkin material drawn over the animated meshes.")]
+        public Material effectMaterial;
+
+        public GpuSkinAppearance appearance = new GpuSkinAppearance();
+
+        private Material effectInstance, effectSource;
+        internal static readonly int BoneTexture = Shader.PropertyToID("_BoneTexture");
+        internal static readonly int BoneCount = Shader.PropertyToID("_BoneCount");
         internal static readonly int FrameProperty = Shader.PropertyToID("_SkinFrames");
         private BakedClip lower, upper;
         private double lowerTime, upperTime;
@@ -28,11 +37,43 @@ namespace CodingRiver.GpuSkin
         private void OnDisable()
         {
             GpuSkinDraw.Unregister(this);
+            ReleaseEffectInstance();
             if (instanceMaterial) Destroy(instanceMaterial);
             if (outlineInstance) Destroy(outlineInstance);
             outlineInstance = sourceOutline = null;
             sourceMaterial = null;
             instanceMaterial = null;
+        }
+
+        public void SetEffect(bool active, Material material = null)
+        {
+            if (material) effectMaterial = material;
+            effectEnabled = active;
+        }
+
+        private void ReleaseEffectInstance()
+        {
+            if (effectInstance) Destroy(effectInstance);
+            effectInstance = effectSource = null;
+        }
+
+        private Material PrepareEffect(bool instanced, Vector4 frames)
+        {
+            if (!effectEnabled || !effectMaterial || instanced)
+            {
+                if (effectInstance) ReleaseEffectInstance();
+                return effectEnabled && instanced ? effectMaterial : null;
+            }
+            if (!effectInstance || effectSource != effectMaterial)
+            {
+                ReleaseEffectInstance();
+                effectSource = effectMaterial;
+                effectInstance = new Material(effectMaterial) { enableInstancing = false };
+            }
+            effectInstance.SetTexture(BoneTexture, data.animationTexture);
+            effectInstance.SetFloat(BoneCount, data.boneCount);
+            effectInstance.SetVector(FrameProperty, frames);
+            return effectInstance;
         }
 
         private bool Prepare()
@@ -87,7 +128,12 @@ namespace CodingRiver.GpuSkin
             float distance = reference ? Vector3.Distance(transform.position, reference.position) : 0;
             int level = distance >= lod2Distance ? 2 : distance >= lod1Distance ? 1 : 0;
             var meshes = data.levels[Math.Min(level, data.levels.Length - 1)].meshes;
-            Vector4 frames = new Vector4(CurrentFrame, UpperFrame, 0, 0);
+            var frames = new Vector4(CurrentFrame, UpperFrame, (int)appearance.tintRegion, Mathf.Max(0.1f, appearance.edgePower));
+            var visuals = new SkinVisuals(appearance);
+            var outline = data.outlineMaterial;
+            if (appearance.outlineMode == SkinOutlineMode.Custom && !outline) outline = appearance.outlineTemplate;
+            bool drawOutline = outline && appearance.outlineMode != SkinOutlineMode.Off &&
+                (appearance.outlineMode != SkinOutlineMode.Custom || appearance.outlineWidth > 0);
             bool instanced = renderPath == SkinRenderPath.Instancing && SystemInfo.supportsInstancing;
             if (!instanced)
             {
@@ -98,26 +144,48 @@ namespace CodingRiver.GpuSkin
                     instanceMaterial = new Material(sourceMaterial) { enableInstancing = false };
                 }
                 instanceMaterial.SetVector(FrameProperty, frames);
-                if (sourceOutline != data.outlineMaterial)
+                if (sourceMaterial.HasProperty(SkinVisuals.TintId)) visuals.Apply(instanceMaterial);
+            }
+            bool instanceOutline = instanced && outline && outline.enableInstancing;
+            if (drawOutline && !instanceOutline)
+            {
+                if (sourceOutline != outline || !outlineInstance)
                 {
                     if (outlineInstance) Destroy(outlineInstance);
-                    sourceOutline = data.outlineMaterial;
+                    sourceOutline = outline;
                     outlineInstance = sourceOutline ? new Material(sourceOutline) { enableInstancing = false } : null;
                 }
-                if (outlineInstance) outlineInstance.SetVector(FrameProperty, frames);
+                outlineInstance.SetVector(FrameProperty, frames);
+                outlineInstance.SetTexture(BoneTexture, data.animationTexture);
+                outlineInstance.SetFloat(BoneCount, data.boneCount);
+                visuals.Apply(outlineInstance);
             }
+            bool instanceEffect = instanced && effectMaterial && effectMaterial.enableInstancing;
+            var overlay = PrepareEffect(instanceEffect, frames);
             foreach (var mesh in meshes)
                 for (int sub = 0; sub < mesh.subMeshCount; sub++)
                 {
                     if (instanced)
                     {
-                        GpuSkinDraw.Add(mesh, sub, data.material, gameObject.layer, shadows, transform.localToWorldMatrix, frames);
-                        if (data.outlineMaterial) GpuSkinDraw.Add(mesh, sub, data.outlineMaterial, gameObject.layer, ShadowCastingMode.Off, transform.localToWorldMatrix, frames);
+                        GpuSkinDraw.Add(mesh, sub, data.material, gameObject.layer, shadows, transform.localToWorldMatrix, frames, visuals: visuals);
                     }
                     else
                     {
                         Graphics.DrawMesh(mesh, transform.localToWorldMatrix, instanceMaterial, gameObject.layer, null, sub, null, shadows, true);
-                        if (outlineInstance) Graphics.DrawMesh(mesh, transform.localToWorldMatrix, outlineInstance, gameObject.layer, null, sub, null, ShadowCastingMode.Off, false);
+                    }
+                    if (drawOutline)
+                    {
+                        if (instanceOutline)
+                            GpuSkinDraw.Add(mesh, sub, outline, gameObject.layer, ShadowCastingMode.Off, transform.localToWorldMatrix, frames, data, visuals);
+                        else
+                            Graphics.DrawMesh(mesh, transform.localToWorldMatrix, outlineInstance, gameObject.layer, null, sub, null, ShadowCastingMode.Off, false);
+                    }
+                    if (overlay)
+                    {
+                        if (instanceEffect)
+                            GpuSkinDraw.Add(mesh, sub, overlay, gameObject.layer, ShadowCastingMode.Off, transform.localToWorldMatrix, frames, data);
+                        else
+                            Graphics.DrawMesh(mesh, transform.localToWorldMatrix, overlay, gameObject.layer, null, sub, null, ShadowCastingMode.Off, false);
                     }
                 }
         }

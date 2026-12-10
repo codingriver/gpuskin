@@ -86,6 +86,7 @@ namespace CodingRiver.GpuSkin.Editor
                 data.levels = levels.ToArray();
                 BakeFrames(settings, clips, model, skeleton, data, tempObjects, showProgress, cancel);
                 data.material = GpuSkinMaterials.Create(settings.sourceMaterial, settings.effect ? "Effect" : "Role", data);
+                if (!settings.effect && settings.tintMask) data.material.SetTexture("_SkinTintMask", settings.tintMask);
                 tempObjects.Add(data.material);
                 if (settings.outline)
                 {

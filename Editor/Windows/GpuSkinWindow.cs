@@ -31,7 +31,7 @@ namespace CodingRiver.GpuSkin.Editor
             if (page == Page.Single)
             {
                 property.isExpanded = true;
-                EditorGUILayout.PropertyField(property, new GUIContent("导出设置"), true);
+                EditorGUILayout.PropertyField(property, new GUIContent("烘焙设置"), true);
             }
             else EditorGUILayout.PropertyField(property);
             view.ApplyModifiedProperties();
@@ -42,20 +42,20 @@ namespace CodingRiver.GpuSkin.Editor
                 {
                     case Page.Single:
                         if (settings.model) EditorGUILayout.SelectableLabel(GpuSkinBaker.OutputPath(settings), GUILayout.Height(20));
-                        if (GUILayout.Button("导出")) submit = () => { var asset = GpuSkinBaker.Bake(settings, true); result = AssetDatabase.GetAssetPath(asset); EditorGUIUtility.PingObject(asset); };
+                        if (GUILayout.Button("开始烘焙")) submit = () => { var asset = GpuSkinBaker.Bake(settings, true); result = AssetDatabase.GetAssetPath(asset); EditorGUIUtility.PingObject(asset); };
                         break;
                     case Page.Batch:
                         if (!batch) break;
                         foreach (var role in batch.roles)
                             EditorGUILayout.LabelField(role && role.settings.model ? GpuSkinBaker.OutputPath(role.settings) : "缺少角色或模型");
-                        if (GUILayout.Button("批量导出")) submit = () => result = GpuSkinBatchExporter.Bake(batch, true);
+                        if (GUILayout.Button("开始批量烘焙")) submit = () => result = GpuSkinBatchExporter.Bake(batch, true);
                         break;
                     case Page.Repair:
                         if (GUILayout.Button("检查")) submit = () => { GpuSkinRepair.Check(data, false); result = "检查通过"; };
                         if (GUILayout.Button("修复材质绑定、纹理采样和平滑法线")) submit = () => { GpuSkinRepair.Check(data, true); result = "修复完成"; };
                         break;
                     case Page.Config:
-                        if (profile && GUILayout.Button("载入到单角色窗口"))
+                        if (profile && GUILayout.Button("载入到模型烘焙"))
                         {
                             settings = JsonUtility.FromJson<BakeSettings>(JsonUtility.ToJson(profile.settings));
                             page = Page.Single;

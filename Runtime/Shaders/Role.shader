@@ -7,6 +7,10 @@ Shader "CodingRiver/GPUSkin/Role"
         [NoScaleOffset] _BoneTexture ("Animation", 2D) = "black" {}
         [HideInInspector] _BoneCount ("Bone Count", Float) = 1
         [HideInInspector] _SkinFrames ("Frames", Vector) = (0,0,0,0)
+        [HideInInspector] _SkinTint ("Instance Tint", Vector) = (0,0,0,0)
+        [HideInInspector] _SkinEdge ("Instance Rim or XRay", Vector) = (0,0,0,0)
+        [HideInInspector] _SkinOutline ("Instance Outline", Vector) = (0,0,0,0)
+        [NoScaleOffset] _SkinTintMask ("RGB Tint Regions", 2D) = "white" {}
         _OutlineWidth ("Outline Width", Float) = 0.005
         _OutlineColor ("Outline Color", Color) = (0,0,0,1)
     }

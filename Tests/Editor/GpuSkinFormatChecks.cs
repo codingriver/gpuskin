@@ -71,7 +71,7 @@ namespace CodingRiver.GpuSkin.Tests
             {
                 AssetDatabase.CreateFolder("Assets", Path.GetFileName(folder));
                 string path = folder + "/Flag.fbx";
-                File.Copy(Path.Combine(info.resolvedPath, "Samples~/BasicPlayback/Flag.fbx"), path);
+                File.Copy(Path.Combine(info.resolvedPath, "Tests/Fixtures/BasicPlayback/Flag.fbx"), path);
                 AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
                 var model = AssetDatabase.LoadAssetAtPath<GameObject>(path);
                 if (!model) throw new InvalidDataException("Sample FBX import failed");

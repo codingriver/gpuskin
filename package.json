@@ -6,12 +6,5 @@
   "unity": "2022.3",
   "dependencies": {
     "com.unity.render-pipelines.universal": "14.0.11"
-  },
-  "samples": [
-    {
-      "displayName": "Basic Playback",
-      "description": "A small animated mesh and playback setup.",
-      "path": "Samples~/BasicPlayback"
-    }
-  ]
+  }
 }

@@ -8,6 +8,7 @@ TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
 TEXTURE2D(_MaskMap); SAMPLER(sampler_MaskMap);
 TEXTURE2D(_DistortionMap); SAMPLER(sampler_DistortionMap);
 TEXTURE2D(_DisolveMap); SAMPLER(sampler_DisolveMap);
+TEXTURE2D(_SkinTintMask); SAMPLER(sampler_SkinTintMask);
 CBUFFER_START(UnityPerMaterial)
 float4 _BaseMap_ST, _BaseColor, _BoneTexture_TexelSize, _OutlineColor;
 float _BoneCount, _OutlineWidth;
@@ -19,17 +20,24 @@ float _MaskUVType, _MaskSpeedX, _MaskSpeedY, _MaskOffsetX, _MaskOffsetY;
 float _DistortionUVType, _DistortionSpeedX, _DistortionSpeedY, _DistortionOffsetX, _DistortionOffsetY;
 float _DisolveUVType, _DisolveSpeedX, _DisolveSpeedY, _DisolveOffsetX, _DisolveOffsetY;
 #endif
-#ifndef UNITY_INSTANCING_ENABLED
+// Keep the per-material layout identical in forward, shadow and instanced variants.
 float4 _SkinFrames;
+#ifndef SKIN_EFFECT
+float4 _SkinTint, _SkinEdge, _SkinOutline;
 #endif
 CBUFFER_END
 #ifdef UNITY_INSTANCING_ENABLED
 UNITY_INSTANCING_BUFFER_START(CodingRiverSkin)
     UNITY_DEFINE_INSTANCED_PROP(float4, _SkinFrames)
+    #ifndef SKIN_EFFECT
+    UNITY_DEFINE_INSTANCED_PROP(float4, _SkinTint)
+    UNITY_DEFINE_INSTANCED_PROP(float4, _SkinEdge)
+    UNITY_DEFINE_INSTANCED_PROP(float4, _SkinOutline)
+    #endif
 UNITY_INSTANCING_BUFFER_END(CodingRiverSkin)
-#define SKIN_FRAMES UNITY_ACCESS_INSTANCED_PROP(CodingRiverSkin, _SkinFrames)
+#define SKIN_VALUE(name) UNITY_ACCESS_INSTANCED_PROP(CodingRiverSkin, name)
 #else
-#define SKIN_FRAMES _SkinFrames
+#define SKIN_VALUE(name) name
 #endif
 
 struct Attributes
@@ -48,6 +56,7 @@ struct Varyings
     float2 uv : TEXCOORD0;
     float3 normalWS : TEXCOORD1;
     float3 positionWS : TEXCOORD2;
+    UNITY_VERTEX_INPUT_INSTANCE_ID
 };
 
 float4 ReadRow(uint index)
@@ -64,7 +73,7 @@ float3 _LightPosition;
 Varyings SkinVertex(Attributes v)
 {
     UNITY_SETUP_INSTANCE_ID(v);
-    float2 frames = SKIN_FRAMES.xy;
+    float2 frames = SKIN_VALUE(_SkinFrames).xy;
     float3 position = 0, normal = 0;
     float3 sourceNormal = v.normalOS;
 #ifdef SKIN_OUTLINE
@@ -80,9 +89,11 @@ Varyings SkinVertex(Attributes v)
         normal += v.weights[i] * float3(dot(a.xyz,sourceNormal), dot(b.xyz,sourceNormal), dot(c.xyz,sourceNormal));
     }
 #ifdef SKIN_OUTLINE
-    position += SafeNormalize(normal) * _OutlineWidth;
+    float width = SKIN_VALUE(_SkinOutline).w;
+    position += SafeNormalize(normal) * (width > 0 ? width : _OutlineWidth);
 #endif
     Varyings o;
+    UNITY_TRANSFER_INSTANCE_ID(v, o);
     o.positionWS = TransformObjectToWorld(position);
     o.normalWS = TransformObjectToWorldNormal(normal);
     o.positionCS = TransformWorldToHClip(o.positionWS);
@@ -119,8 +130,10 @@ float2 EffectUV(Varyings i, float mode, float4 st, float2 offset, float2 speed)
 
 half4 SkinFragment(Varyings i) : SV_Target
 {
+    UNITY_SETUP_INSTANCE_ID(i);
 #ifdef SKIN_OUTLINE
-    return _OutlineColor;
+    float4 custom = SKIN_VALUE(_SkinOutline);
+    return custom.w > 0 ? half4(custom.rgb, 1) : _OutlineColor;
 #elif defined(SKIN_EFFECT)
     float2 uv = EffectUV(i, _BaseUVType, _BaseMap_ST, float2(_BaseOffsetX, _BaseOffsetY), float2(_BaseSpeedX, _BaseSpeedY));
     if (_DistortionOn > 0.5)
@@ -150,7 +163,27 @@ half4 SkinFragment(Varyings i) : SV_Target
     half3 normal = normalize(i.normalWS);
     half3 illumination = SampleSH(normal) + light.color * saturate(dot(normal, light.direction)) * light.shadowAttenuation;
     half4 color = SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,TRANSFORM_TEX(i.uv, _BaseMap)) * _BaseColor;
-    return half4(color.rgb * illumination, color.a);
+    half3 surface = color.rgb * illumination;
+    float4 tint = SKIN_VALUE(_SkinTint);
+    if (tint.w > 0)
+    {
+        int region = (int)SKIN_VALUE(_SkinFrames).z;
+        half coverage = 1;
+        if (region > 0)
+        {
+            half3 mask = SAMPLE_TEXTURE2D(_SkinTintMask, sampler_SkinTintMask, i.uv).rgb;
+            coverage = region == 1 ? mask.r : region == 2 ? mask.g : mask.b;
+        }
+        surface = lerp(surface, tint.rgb * (0.35h + 0.65h * Luminance(color.rgb)), saturate(coverage * tint.w));
+    }
+    float4 edge = SKIN_VALUE(_SkinEdge);
+    if (edge.w != 0)
+    {
+        half facing = saturate(dot(normal, GetWorldSpaceNormalizeViewDir(i.positionWS)));
+        half fresnel = pow(1 - facing, max(0.1, SKIN_VALUE(_SkinFrames).w));
+        surface = edge.w < 0 ? edge.rgb * fresnel * (-edge.w - 1) : surface + edge.rgb * fresnel * edge.w;
+    }
+    return half4(surface, color.a);
 #endif
 }
 #endif

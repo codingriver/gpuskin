@@ -11,6 +11,8 @@ namespace CodingRiver.GpuSkin.Editor
         public RuntimeAnimatorController controller;
         public AnimationClip[] clips = Array.Empty<AnimationClip>();
         public Material sourceMaterial;
+        [Tooltip("Optional RGB regions for per-player tint on the Role shader.")]
+        public Texture2D tintMask;
         public AvatarMask upperMask;
         public GpuSkinAttachmentTemplate attachments;
         public bool effect, smoothNormals = true, outline;

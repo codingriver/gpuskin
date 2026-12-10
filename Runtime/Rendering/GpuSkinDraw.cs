@@ -12,13 +12,36 @@ namespace CodingRiver.GpuSkin
             public readonly Matrix4x4[] matrices = new Matrix4x4[1023];
             public readonly Vector4[] frames = new Vector4[1023];
             public readonly MaterialPropertyBlock properties = new MaterialPropertyBlock();
+            public Vector4[] tints, edges, outlines;
+            public bool hasVisuals;
+            public void SetVisuals(SkinVisuals values)
+            {
+                if (values.Active)
+                {
+                    hasVisuals = true;
+                    if (tints == null)
+                    {
+                        tints = new Vector4[frames.Length];
+                        edges = new Vector4[frames.Length];
+                        outlines = new Vector4[frames.Length];
+                    }
+                }
+                if (tints == null) return;
+                tints[count] = values.tint;
+                edges[count] = values.edge;
+                outlines[count] = values.outline;
+            }
+
             public int count;
+            public int lastSubmission;
         }
 
         private static GpuSkinDraw owner;
         private readonly List<GpuSkinPlayer> players = new List<GpuSkinPlayer>();
-        private readonly Dictionary<(Mesh mesh, int sub, Material mat, int layer, ShadowCastingMode shadow), Batch> batches =
-            new Dictionary<(Mesh, int, Material, int, ShadowCastingMode), Batch>();
+        private readonly Dictionary<(Mesh mesh, int sub, Material mat, int layer, ShadowCastingMode shadow, GpuSkinData overlayData), Batch> batches =
+            new();
+        private readonly List<(Mesh mesh, int sub, Material mat, int layer, ShadowCastingMode shadow, GpuSkinData overlayData)> unusedOverlays =
+            new();
 
         internal static void Register(GpuSkinPlayer player)
         {
@@ -43,19 +66,34 @@ namespace CodingRiver.GpuSkin
             }
         }
 
-        internal static void Add(Mesh mesh, int sub, Material mat, int layer, ShadowCastingMode shadow, Matrix4x4 matrix, Vector4 frame)
+        internal static void Add(Mesh mesh, int sub, Material mat, int layer, ShadowCastingMode shadow, Matrix4x4 matrix, Vector4 frame, GpuSkinData overlayData = null, SkinVisuals visuals = default)
         {
-            var key = (mesh, sub, mat, layer, shadow);
+            var key = (mesh, sub, mat, layer, shadow, overlayData);
             if (!owner.batches.TryGetValue(key, out var batch))
                 owner.batches.Add(key, batch = new Batch());
+            batch.lastSubmission = Time.frameCount;
             batch.matrices[batch.count] = matrix;
+            batch.SetVisuals(visuals);
             batch.frames[batch.count++] = frame;
             if (batch.count == 1023) Flush(key, batch);
         }
 
-        private static void Flush((Mesh mesh, int sub, Material mat, int layer, ShadowCastingMode shadow) key, Batch batch)
+        private static void Flush((Mesh mesh, int sub, Material mat, int layer, ShadowCastingMode shadow, GpuSkinData overlayData) key, Batch batch)
         {
             if (batch.count == 0) return;
+            batch.properties.Clear();
+            if (batch.hasVisuals)
+            {
+                batch.properties.SetVectorArray(SkinVisuals.TintId, batch.tints);
+                batch.properties.SetVectorArray(SkinVisuals.EdgeId, batch.edges);
+                batch.properties.SetVectorArray(SkinVisuals.OutlineId, batch.outlines);
+                batch.hasVisuals = false;
+            }
+            if (key.overlayData)
+            {
+                batch.properties.SetTexture(GpuSkinPlayer.BoneTexture, key.overlayData.animationTexture);
+                batch.properties.SetFloat(GpuSkinPlayer.BoneCount, key.overlayData.boneCount);
+            }
             batch.properties.SetVectorArray(GpuSkinPlayer.FrameProperty, batch.frames);
             Graphics.DrawMeshInstanced(key.mesh, key.sub, key.mat, batch.matrices, batch.count, batch.properties, key.shadow, true, key.layer);
             batch.count = 0;
@@ -64,7 +102,14 @@ namespace CodingRiver.GpuSkin
         private void LateUpdate()
         {
             foreach (var player in players) player.Submit();
-            foreach (var pair in batches) Flush(pair.Key, pair.Value);
+            foreach (var pair in batches)
+            {
+                Flush(pair.Key, pair.Value);
+                if (!ReferenceEquals(pair.Key.overlayData, null) && pair.Value.lastSubmission != Time.frameCount)
+                    unusedOverlays.Add(pair.Key);
+            }
+            foreach (var key in unusedOverlays) batches.Remove(key);
+            unusedOverlays.Clear();
         }
     }
 }

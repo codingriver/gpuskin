@@ -1,7 +1,12 @@
 # GPUSkin
 Unity 2022.3 和 URP 14 的骨骼动画纹理烘焙与播放包。包名 `io.github.codingriver.gpuskin`，运行时命名空间 `CodingRiver.GpuSkin`。
 
-从 **Window → GPUSkin → 单角色导出** 打开烘焙器。独立项目可以通过 Package Manager 的 **Add package from disk** 选择本包的 `package.json`。从 Samples 导入 **Basic Playback** 后，直接打开 `Playback.unity` 并进入 PlayMode。场景中的 Role 使用 Instancing，Effect 使用 SRP Batcher 和特效材质。示例包含带有骨骼、权重和动作的 `Flag.fbx`。**Window → GPUSkin → 示例 → 生成播放场景** 可定位现有场景，也可在场景缺失时重新创建。
+通过 Package Manager 的 **Add package from disk** 选择本包的 `package.json`。模型烘焙工具位于 **Window → GPUSkin → 模型烘焙**。
+
+在 **Window → GPUSkin → 示例** 选择角色特效或性能对比，打开后点击 Play。示例菜单直接读取包内 Samples 源资产，首次烘焙到项目的 Assets/GPUSkinSamples，再次打开会复用已有数据。两个场景共用骷髅的烘焙数据。选择 **示例 → 烘焙示例模型** 可单独生成或更新数据，完成后在 Project 窗口选中结果，当前场景保持打开。
+
+- **角色特效** 并排播放两只跑步骷髅。在 `Subject` 上选择流光、火焰或闪电，展开播放器的 Appearance 调节染色、边缘光和描边。右侧 `Control` 保留原始外观。
+- **性能对比（1000 实例）** 展示 1,000 个 Skeleton Warrior 同时跑步。在 CrowdBenchmark 的 Mode 字段切换 FBX、GPUSkin SRP 和 GPUSkin Instancing。[操作与授权](Samples/Skel/README.md)
 
 [操作手册](Documentation~/QuickStart.md) · [数据格式](Documentation~/BakeFormat.md)
 
